@@ -1,6 +1,6 @@
 # Cop
 
-Tell ChatGPT what you want — in words, by voice, or with a photo — and Cop finds exactly that across the market.
+Say what you want. Cop finds exactly that across the stores it can see, then gets out of the way. Words, voice or a photo, right inside ChatGPT.
 
 - Exact item → the best place to buy it.
 - Broad ask ("I want headphones") → 2–3 quick questions, then only the options that each win at something you care about.

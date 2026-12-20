@@ -1443,6 +1443,10 @@ async function listWatches(env, oh) {
   return out;
 }
 
+// Email shell: one quiet column, the product on a light stage, one button.
+const mail = (inner) => `<div style="background:#ffffff;padding:24px 12px"><div style="max-width:480px;margin:0 auto;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#16181c">${inner}</div></div>`;
+const mailBtn = (href, label) => `<a href="${esc(href)}" style="display:inline-block;background:#16181c;color:#ffffff;text-decoration:none;font-weight:600;font-size:15px;padding:13px 24px;border-radius:999px">${esc(label)}</a>`;
+
 async function sendEmail(env, to, subject, html, unsubUrl) {
   if (!env.RESEND_API_KEY || !env.ALERT_FROM) throw new Error("Email is not set up yet (RESEND_API_KEY / ALERT_FROM)");
   const body = { from: env.ALERT_FROM, to: [to], subject: String(subject).replace(/[\r\n]+/g, " ").slice(0, 150), html };
@@ -1463,9 +1467,10 @@ async function sendConfirm(env, email, eh, base) {
   await env.WATCHES.put("cf:" + eh, t, { expirationTtl: CONFIRM_DAYS * 86400 });
   const link = `${base}/confirm?e=${eh}&t=${t}`;
   await sendEmail(env, email, `Confirm your ${APP_NAME} price alert`,
-    `<p>Someone (hopefully you) asked ${esc(APP_NAME)} in ChatGPT to email price alerts to this address.</p>
-     <p><a href="${esc(link)}">Confirm and start my alert</a></p>
-     <p style="color:#888;font-size:12px">Not you? Ignore this email and nothing will be sent.</p>`);
+    mail(`<p style="font-size:30px;line-height:1.1;font-weight:700;letter-spacing:-.6px;margin:0 0 12px">Confirm your price alert</p>
+     <p style="font-size:16px;line-height:1.5;color:#3d424a;margin:0 0 24px">Someone, hopefully you, asked ${esc(APP_NAME)} in ChatGPT to email price alerts to this address.</p>
+     ${mailBtn(link, "Confirm alert")}
+     <p style="font-size:12px;color:#8a9099;margin:32px 0 0">Not you? Ignore this email and nothing will be sent.</p>`));
   return "Check your email and tap the confirm link to start the watch.";
 }
 
@@ -1488,10 +1493,12 @@ async function checkOne(env, name, now, stats) {
     else if (shouldAlert(w, item.price)) {
       const stop = `${baseUrl(env, w.base)}/stop?k=${w.oh}:${w.id}&t=${w.token}`;
       await sendEmail(env, w.email, `Price drop: ${item.title.slice(0, 60)} is ${money(item.price, item.currency)}`,
-        `<p><b>${esc(item.title)}</b> is now <b>${esc(money(item.price, item.currency))}</b> at ${esc(item.store)} (your target: ${esc(money(w.target))}).</p>
-         ${item.image ? `<p><img src="${esc(item.image)}" width="200" alt=""></p>` : ""}
-         <p><a href="${esc(item.url)}">View the item</a></p>
-         <p style="color:#888;font-size:12px">You asked ${esc(APP_NAME)} to watch this item. <a href="${esc(stop)}">Stop this alert</a>.</p>`, stop);
+        mail(`${item.image ? `<div style="background:#E9ECEF;border-radius:28px;padding:32px;text-align:center;margin:0 0 24px"><img src="${esc(item.image)}" width="240" alt="" style="max-width:100%;height:auto;mix-blend-mode:multiply"></div>` : ""}
+         <p style="font-size:14px;color:#6b717a;margin:0 0 2px">Price drop at ${esc(item.store)}</p>
+         <p style="font-size:44px;line-height:1.05;font-weight:700;letter-spacing:-1.5px;margin:0 0 8px">${esc(money(item.price, item.currency))}</p>
+         <p style="font-size:16px;line-height:1.45;color:#3d424a;margin:0 0 24px">${esc(item.title)}. Your target was ${esc(money(w.target))}.</p>
+         ${mailBtn(item.url, "View at " + item.store)}
+         <p style="font-size:12px;color:#8a9099;margin:32px 0 0">You asked ${esc(APP_NAME)} to watch this item. <a href="${esc(stop)}" style="color:#8a9099">Stop this alert</a></p>`), stop);
       w.alerts = (w.alerts || 0) + 1; w.alertedAt = now; w.alertedPrice = item.price; stats.alerted++;
     }
   } catch (e) {
@@ -1812,22 +1819,40 @@ const TOOLS = [
 // MCP Apps bridge (ui/initialize -> ui/notifications/initialized -> ui/notifications/tool-result), with window.openai
 // as a fallback. Built with DOM APIs (no innerHTML). Links and follow-up messages go through the host.
 const WIDGET_HTML = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>
-:root{color-scheme:light dark}
-body{margin:0;font:14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:transparent}
-.row{display:flex;gap:10px;overflow-x:auto;padding:2px;scroll-snap-type:x mandatory}
-.card{flex:0 0 176px;scroll-snap-align:start;border:1px solid rgba(127,127,127,.28);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:6px}
-.one .card{flex:0 1 300px}
-.tag{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ph{display:block;width:100%;aspect-ratio:1/1;object-fit:contain;border-radius:10px;background:rgba(127,127,127,.1)}
-.p{font-size:16px;font-weight:700}.one .p{font-size:20px}
-.go{margin-top:auto;display:block;text-align:center;border-radius:10px;padding:8px;text-decoration:none;font-weight:600;background:CanvasText;color:Canvas;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.qs{display:flex;flex-direction:column;gap:12px;padding:2px}
-.ql{font-weight:600;margin-bottom:6px}
-.chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{font:inherit;border:1px solid rgba(127,127,127,.4);background:transparent;color:inherit;border-radius:999px;padding:6px 12px;cursor:pointer}
+:root{color-scheme:light dark;--mute:color-mix(in srgb,CanvasText 56%,transparent);--hair:color-mix(in srgb,CanvasText 20%,transparent);--lit:#FBFBFC;--base:#E4E7EB;--ease:cubic-bezier(.2,.7,.2,1)}
+@media (prefers-color-scheme:dark){:root{--lit:#F3F4F6;--base:#C3C8CF}}
+:root[data-theme=light]{--lit:#FBFBFC;--base:#E4E7EB}
+:root[data-theme=dark]{--lit:#F3F4F6;--base:#C3C8CF}
+body{margin:0;font:14px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:transparent;color:CanvasText;-webkit-font-smoothing:antialiased}
+.row{display:flex;gap:16px;overflow-x:auto;padding:4px 2px 10px;scroll-snap-type:x mandatory;scrollbar-width:none}
+.row::-webkit-scrollbar{display:none}
+.card{position:relative;flex:0 0 164px;scroll-snap-align:start;display:flex;flex-direction:column;gap:3px;transition:transform .18s var(--ease)}
+.card:active{transform:scale(.97)}
+.stage{position:relative;aspect-ratio:1/1;border-radius:24px;margin-bottom:9px;overflow:hidden;display:grid;place-items:center;background:radial-gradient(130% 95% at 50% 12%,var(--lit) 0%,var(--base) 82%)}
+.stage::after{content:"";position:absolute;left:20%;right:20%;bottom:8%;height:8%;border-radius:50%;background:radial-gradient(closest-side,rgba(20,24,30,.22),transparent)}
+.ph{position:relative;z-index:1;width:76%;height:76%;object-fit:contain;mix-blend-mode:multiply;opacity:0;transform:translateY(6px) scale(.98);transition:opacity .4s var(--ease),transform .4s var(--ease)}
+.ph.in{opacity:1;transform:none}
+.tag{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p{font-size:26px;font-weight:650;letter-spacing:-.03em;line-height:1.02;font-variant-numeric:lining-nums tabular-nums}
+.p sup{font-size:.48em;font-weight:600;letter-spacing:0;vertical-align:.78em;margin-left:1px}
+.go{font-size:13px;color:var(--mute);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.go::after{content:"";position:absolute;inset:0;border-radius:24px}
+.card:hover .go{color:CanvasText}
+.go:focus-visible{outline:none}.go:focus-visible::after{outline:2px solid CanvasText;outline-offset:4px}
+.one .card{flex:1 1 auto;max-width:380px}
+.one .stage{aspect-ratio:5/4;border-radius:30px}
+.one .p{font-size:44px;letter-spacing:-.04em}
+.one .go{font-size:14px}.one .go::after{border-radius:30px}
+.qs{display:flex;flex-direction:column;gap:18px;padding:2px}
+.ql{font-size:15px;font-weight:600;letter-spacing:-.01em;margin-bottom:9px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:inherit;min-height:38px;padding:0 15px;border:1px solid var(--hair);border-radius:999px;background:transparent;color:inherit;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.chip:hover{border-color:CanvasText}
 .chip.on{background:CanvasText;color:Canvas;border-color:CanvasText}
-.show{font:inherit;font-weight:600;align-self:flex-start;border:0;border-radius:10px;padding:8px 14px;background:CanvasText;color:Canvas;cursor:pointer}
-.show[disabled],.chip[disabled]{opacity:.5;cursor:default}
+.show{font:inherit;font-weight:600;align-self:flex-start;min-height:42px;padding:0 20px;border:0;border-radius:999px;background:CanvasText;color:Canvas;cursor:pointer}
+.chip:focus-visible,.show:focus-visible{outline:2px solid CanvasText;outline-offset:3px}
+.show[disabled],.chip[disabled]{opacity:.45;cursor:default}
+@media (prefers-reduced-motion:reduce){.card,.ph,.chip{transition:none}.ph{opacity:1;transform:none}.card:active{transform:none}}
 </style></head><body><div id="r"></div><script>
 (function(){
 var root=document.getElementById("r"),last="",ready=false,seq=0,wait={};
@@ -1837,7 +1862,7 @@ return new Promise(function(res,rej){wait[id]={res:res,rej:rej};setTimeout(funct
 function money(n,c){try{return new Intl.NumberFormat(undefined,{style:"currency",currency:c||"USD"}).format(n)}catch(e){return "$"+Number(n).toFixed(2)}}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=String(x);return e}
 function safe(u){try{var x=new URL(u);return(x.protocol==="https:"||x.protocol==="http:")?x.href:""}catch(e){return ""}}
-function theme(t){if(t==="light"||t==="dark")document.documentElement.style.colorScheme=t}
+function theme(t){if(t==="light"||t==="dark"){var d=document.documentElement;d.style.colorScheme=t;d.setAttribute("data-theme",t)}}
 function size(){if(!ready)return;var d=document.documentElement;send({jsonrpc:"2.0",method:"ui/notifications/size-changed",params:{width:d.scrollWidth,height:d.scrollHeight}})}
 function openLink(u){var o=window.openai;
 if(o&&typeof o.openExternal==="function"){try{o.openExternal({href:u,redirectUrl:false});return}catch(e){}}
@@ -1845,14 +1870,18 @@ rpc("ui/open-link",{url:u}).then(function(r){if(r&&r.isError)throw 0}).catch(fun
 function say(text){var o=window.openai;
 if(o&&typeof o.sendFollowUpMessage==="function"){try{o.sendFollowUpMessage({prompt:text});return}catch(e){}}
 rpc("ui/message",{role:"user",content:[{type:"text",text:text}]}).catch(function(){})}
+function priceEl(n,c){var d=el("div","p");d.setAttribute("aria-label",money(n,c));
+try{var main="",frac="";new Intl.NumberFormat(undefined,{style:"currency",currency:c||"USD"}).formatToParts(n).forEach(function(x){if(x.type==="fraction")frac=x.value;else if(x.type!=="decimal")main+=x.value});
+d.appendChild(document.createTextNode(main));if(frac&&!/^0+$/.test(frac))d.appendChild(el("sup",null,frac))}catch(e){d.textContent=money(n,c)}return d}
 function cards(d){
 var row=el("div","row"+(d.picks.length===1?" one":""));
-d.picks.forEach(function(p){var c=el("div","card");c.appendChild(el("div","tag",p.label||""));
-var src=safe(p.image);if(src){var i=el("img","ph");i.alt=p.title||"Product photo";i.loading="lazy";i.decoding="async";i.referrerPolicy="no-referrer";
-i.onerror=function(){i.style.visibility="hidden"};i.src=src;c.appendChild(i)}
-if(p.price!=null)c.appendChild(el("div","p",money(p.price,p.currency)));
-var u=safe(p.url);if(u){var a=el("a","go",(p.store||"View")+" \\u2197");a.href=u;a.target="_blank";a.rel="noopener noreferrer";
-a.title=p.title||"";a.addEventListener("click",function(e){e.preventDefault();openLink(u)});c.appendChild(a)}
+d.picks.forEach(function(p){var c=el("div","card");
+var src=safe(p.image);if(src){var st=el("div","stage"),i=el("img","ph");i.alt=p.title||"Product photo";i.decoding="async";i.referrerPolicy="no-referrer";
+i.onload=function(){i.className="ph in"};i.onerror=function(){i.style.visibility="hidden"};i.src=src;if(i.complete&&i.naturalWidth)i.className="ph in";st.appendChild(i);c.appendChild(st)}
+c.appendChild(el("div","tag",p.label||""));
+if(p.price!=null)c.appendChild(priceEl(p.price,p.currency));
+var u=safe(p.url);if(u){var a=el("a","go",p.store||"View");a.href=u;a.target="_blank";a.rel="noopener noreferrer";
+a.title=p.title||"";a.setAttribute("aria-label",(p.title||"Item")+", "+(p.store||"store"));a.addEventListener("click",function(e){e.preventDefault();openLink(u)});c.appendChild(a)}
 row.appendChild(c)});root.appendChild(row)}
 function questions(d){
 var box=el("div","qs"),sel={},btns=[];
@@ -1973,15 +2002,29 @@ const contact = (env) => esc(env.SUPPORT_EMAIL || "the support email (not set ye
 const mailto = (env) => (env.SUPPORT_EMAIL ? `<a href="mailto:${esc(env.SUPPORT_EMAIL)}">${esc(env.SUPPORT_EMAIL)}</a>` : contact(env));
 const owner = (env) => esc(env.OWNER_NAME || `the ${APP_NAME} team`);
 const page = (title, body, status = 200) => new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title>
-<style>body{font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:680px;margin:32px auto;padding:0 16px;color:#111;background:#fff}
-h1{font-size:26px;margin-bottom:4px}h2{font-size:19px;margin-top:28px}.muted{color:#666;font-size:14px}
-table{border-collapse:collapse;width:100%;font-size:15px}td,th{border:1px solid #ddd;padding:8px;vertical-align:top;text-align:left}th{background:#f6f6f6}
-a{color:#0a6b50}nav a{margin-right:14px}code{background:#f0f0f0;padding:1px 5px;border-radius:4px}
-button{font:16px system-ui;padding:10px 18px;border-radius:8px;border:0;background:#111;color:#fff;cursor:pointer}
-@media (prefers-color-scheme:dark){body{background:#151515;color:#eee}th{background:#222}td,th{border-color:#333}.muted{color:#aaa}a{color:#5fd3a8}code{background:#262626}button{background:#eee;color:#111}}</style>
-</head><body><nav><a href="/">Home</a><a href="/support">Support</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>${body}</body></html>`,
+<style>
+:root{color-scheme:light dark;--mute:color-mix(in srgb,CanvasText 58%,Canvas);--line:color-mix(in srgb,CanvasText 12%,Canvas)}
+body{margin:0;background:Canvas;color:CanvasText;font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:640px;margin:0 auto;padding:24px 22px 96px}
+nav{display:flex;align-items:baseline;gap:20px;font-size:14px;margin-bottom:64px}
+nav a{color:var(--mute);text-decoration:none}nav a:hover{color:CanvasText}
+nav .mark{margin-right:auto;color:CanvasText;font-size:19px;font-weight:750;letter-spacing:-.04em}
+h1{font-size:clamp(44px,10vw,84px);line-height:.94;letter-spacing:-.05em;font-weight:760;margin:0 0 24px}
+h2{font-size:20px;line-height:1.3;letter-spacing:-.015em;margin:44px 0 8px}
+p,li{max-width:62ch}.lede{font-size:20px;line-height:1.5;color:var(--mute);margin:0 0 48px}
+.muted{color:var(--mute);font-size:15px}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:3px}
+table{border-collapse:collapse;width:100%;font-size:15px}td,th{border-bottom:1px solid var(--line);padding:10px 8px 10px 0;vertical-align:top;text-align:left}th{font-weight:600}
+code{background:var(--line);padding:2px 6px;border-radius:6px;font-size:.88em}
+button{font:inherit;font-weight:600;min-height:46px;padding:0 24px;border:0;border-radius:999px;background:CanvasText;color:Canvas;cursor:pointer}
+a:focus-visible,button:focus-visible{outline:2px solid CanvasText;outline-offset:3px}
+.ask{list-style:none;margin:0 0 40px;padding:0;display:flex;flex-direction:column;gap:10px}
+.ask li{align-self:flex-end;max-width:78%;padding:11px 17px;border-radius:22px 22px 6px 22px;background:var(--line)}
+.ask li.r{align-self:flex-start;background:transparent;border:1px solid var(--line);border-radius:22px 22px 22px 6px;color:var(--mute)}
+.pic{display:inline-block;width:22px;height:22px;margin:-4px 9px -4px -5px;border-radius:7px;vertical-align:middle;background:radial-gradient(120% 90% at 50% 10%,#FFFFFF,#9AA1AB);box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+</style>
+</head><body><div class="wrap"><nav><a class="mark" href="/">${esc(APP_NAME)}</a><a href="/support">Support</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>${body}</div></body></html>`,
   { status, headers: { "Content-Type": "text/html; charset=utf-8" } });
-
 const sourcesList = (env) => {
   const s = [];
   if (env.SHOPIFY_CATALOG !== "off") s.push("Shopify (its product catalog of Shopify stores)");
@@ -2035,14 +2078,24 @@ const supportPage = (env) => page(`${APP_NAME} Support`, `<h1>${APP_NAME} Suppor
 <h2>Common problems</h2><p><b>"Nothing matched":</b> try simpler words (brand and type), a higher budget, or a clearer photo. <b>Different price on the store page:</b> the store page is the real price. <b>No alert email:</b> check spam, and make sure you clicked Confirm. <b>Alert you didn't ask for:</b> click "Stop this alert", or email us.</p>
 <h2>Your data</h2><p>See the <a href="/privacy">Privacy Policy</a>. To delete your data, email ${mailto(env)}.</p>`);
 
-const homePage = () => page(APP_NAME, `<h1>${APP_NAME}</h1><p>Tell ChatGPT what you want, or show it a photo. ${APP_NAME} finds it, or the few options that are each best at what you care about, with photos, prices and store links. It can also email you when a price drops.</p>`);
+const homePage = () => page(APP_NAME, `<h1>Say what you want.</h1>
+<p class="lede">${esc(APP_NAME)} finds exactly that across the stores it can see, then gets out of the way. Use it in ChatGPT with words, your voice or a photo.</p>
+<ul class="ask" aria-label="Example conversation">
+<li>I want headphones</li>
+<li class="r">Wireless or wired? Earbuds or over-ear?</li>
+<li>Wireless, over-ear, black or pink</li>
+<li class="r">Two options: the cheapest, and the top rated.</li>
+<li><span class="pic" aria-hidden="true"></span>Where can I get this?</li>
+<li class="r">Exact match, best price.</li>
+</ul>
+<p class="muted">Free. No account. It links to stores and never sells you anything.</p>`);
 
 // Email links: GET only shows a button (mail scanners open links on their own); POST does the action.
 // POST /stop also serves one-click unsubscribe (List-Unsubscribe-Post) from Gmail / Yahoo.
 const button = (label) => `<form method="post"><button>${label}</button></form>`;
 async function handleLink(request, url, env) {
   const stop = url.pathname === "/stop";
-  if (request.method === "GET") return page(APP_NAME, stop ? `<h2>Stop this price alert?</h2>${button("Stop alert")}` : `<h2>Start your ${APP_NAME} price alert?</h2>${button("Confirm")}`);
+  if (request.method === "GET") return page(APP_NAME, stop ? `<h2>Stop this price alert?</h2>${button("Stop alert")}` : `<h2>Start your ${APP_NAME} price alert?</h2>${button("Confirm alert")}`);
   if (request.method !== "POST") return page(APP_NAME, "<h2>Not allowed.</h2>", 405);
   if (!env.WATCHES) return page(APP_NAME, "<h2>Not set up yet.</h2>");
   const t = url.searchParams.get("t") || "";
