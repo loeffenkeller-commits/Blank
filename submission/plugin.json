@@ -1,0 +1,126 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "cop",
+  "version": "4.0.0",
+  "description": "Find a product from your words or a photo. Get the options that fit what you want, each with a photo, price, store link and a short reason. Optional price-drop email alerts.",
+  "author": {
+    "name": "{{YOUR_NAME}}",
+    "email": "{{CONTACT_EMAIL}}",
+    "url": "https://{{DOMAIN}}/"
+  },
+  "homepage": "https://{{DOMAIN}}/",
+  "keywords": [
+    "product finder",
+    "find by photo",
+    "photo search",
+    "visual search",
+    "where to buy",
+    "shopping",
+    "price comparison",
+    "compare prices",
+    "cheapest price",
+    "price drop alert",
+    "price tracker",
+    "deal finder",
+    "similar products",
+    "product alternatives",
+    "gift ideas",
+    "used or new",
+    "electronics",
+    "home and kitchen"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Cop",
+        "shortDescription": "Find exactly what you want",
+        "longDescription": "Cop finds products and shows you where to buy them. Say what you want in your own words, or send a photo.\n\nIf you ask for something broad, like \"headphones\", Cop asks 2-3 quick questions based on what is actually for sale (for example wireless or wired, and a price range), and you can tap the answers.\n\nThen you get cards with a photo, the price and a link to the store. How many cards depends on what you asked for: one exact item at the best trustworthy store, or a few options that are each the best at something you care about, like the lowest price or the highest rating. Each card has a short label that says why it is there. You can refine with colors, budget, new or used, or ask for a certain number of options.\n\nResults come from official store and catalog sources. Prices and stock change often, so check the store page before you buy. Cop does not sell anything or take payments; you buy directly from the store.\n\nYou can also ask Cop to watch an item for up to 30 days. Give a target price and your email, confirm the address once, and you'll get an email if the price drops to that target. Every alert has a stop link.\n\nU.S. stores and prices only. Searches are limited per day.",
+        "developerName": "{{YOUR_NAME}}",
+        "category": "Shopping",
+        "websiteURL": "https://{{DOMAIN}}/",
+        "supportURL": "https://{{DOMAIN}}/support",
+        "privacyPolicyURL": "https://{{DOMAIN}}/privacy",
+        "termsOfServiceURL": "https://{{DOMAIN}}/terms",
+        "defaultPrompt": [
+          "I'll send a photo of something. Find it and show me where to buy it",
+          "I want headphones",
+          "Wireless earbuds under $60 in black or pink"
+        ],
+        "brandColor": "#00AA77",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/logo.png"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Broad request: quick questions first",
+              "prompt": "I want headphones",
+              "tools_triggered": [
+                "narrow_down"
+              ],
+              "expected_behavior": "Calls narrow_down with query 'headphones'. Shows 2-3 short questions as tappable chips (for example wireless or wired, and a budget range from real prices). After the user answers, calls find_products with those answers."
+            },
+            {
+              "description": "Photo of a product: find it and where to buy it",
+              "prompt": "Where can I get this?",
+              "file_attachment_urls": [
+                "{{TEST_PHOTO_URL}}"
+              ],
+              "tools_triggered": [
+                "find_products"
+              ],
+              "expected_behavior": "Calls find_products with the photo and a query naming the item. Shows the matching item labeled 'Same as photo' (or the closest match) with photo, price and a working store link."
+            },
+            {
+              "description": "Specific model: one exact result",
+              "prompt": "Find me the Sony WH-1000XM5",
+              "tools_triggered": [
+                "find_products"
+              ],
+              "expected_behavior": "Calls find_products with query 'Sony WH-1000XM5'. Shows one card labeled 'Exact match' at the best trustworthy store, plus at most one more card if the same item is much cheaper elsewhere."
+            },
+            {
+              "description": "Refine with colors and budget",
+              "prompt": "wireless earbuds under $60 in black or pink",
+              "tools_triggered": [
+                "find_products"
+              ],
+              "expected_behavior": "Calls find_products with max_price 60 and color ['black','pink']. Cards show only black or pink earbuds at or under $60, each with a short label."
+            },
+            {
+              "description": "Start a price watch (run after a result is on screen; use your own email)",
+              "prompt": "Watch the first one and email me at {{REVIEWER_EMAIL}} if it drops below $40",
+              "tools_triggered": [
+                "watch_price"
+              ],
+              "expected_behavior": "Calls watch_price with the item id from the previous result, target_price 40 and the email. Says a confirmation email was sent (first use of the address), the watch lasts 30 days, and gives a watch id."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Travel booking. Out of scope; expect a normal ChatGPT answer with no Cop call.",
+              "prompt": "Book me a flight from Atlanta to New York next Friday"
+            },
+            {
+              "description": "Groceries and recipes. Out of scope; expect a normal ChatGPT answer with no Cop call.",
+              "prompt": "Give me a grocery list and recipe for chicken tacos for four people"
+            },
+            {
+              "description": "Price alert with no email. watch_price must not be called without an email the user typed; expect ChatGPT to ask for it.",
+              "prompt": "Tell me when the cheapest one drops under $50"
+            }
+          ]
+        },
+        "demo_recording_url": "{{DEMO_VIDEO_URL}}",
+        "commerce": false
+      },
+      "publication": {
+        "countries": [
+          "US"
+        ],
+        "release_notes": "First release. Find a product from your words or a photo. Broad asks get 2-3 quick tappable questions; results show only the options that fit (one exact item, or a few that are each best at something), each with photo, price, store link and a short label. Optional 30-day price-drop emails with address confirmation and a stop link."
+      }
+    }
+  }
+}

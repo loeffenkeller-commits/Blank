@@ -1,0 +1,48 @@
+name = "cop"            # must match the Worker's name in Cloudflare
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# Checks price watches every hour (only the ones that are due).
+[triggers]
+crons = ["0 * * * *"]
+
+# REQUIRED for price watches and search limits.
+# Cloudflare dashboard > Storage & Databases > KV > Create > name it "cop-watches", then paste its ID here.
+[[kv_namespaces]]
+binding = "WATCHES"
+id = "PASTE_YOUR_KV_NAMESPACE_ID_HERE"
+
+# OPTIONAL but recommended: exact search limits with 100k free writes/day.
+# Dashboard > Storage & Databases > D1 > Create > name it "cop-counters", then remove the # signs below
+# and paste its ID. (Leave it commented out if you skip it — a placeholder ID makes the deploy fail.)
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "cop-counters"
+# database_id = "PASTE_YOUR_D1_DATABASE_ID_HERE"
+
+[vars]
+PUBLIC_URL = "https://cop.YOURNAME.workers.dev"   # your Worker address (or your own domain later)
+ALERT_FROM = "Cop <alerts@yourdomain.com>"         # must be on a domain you verified in Resend
+SUPPORT_EMAIL = "you@example.com"                       # shown on /support, /privacy, /terms
+OWNER_NAME = "Your Name"                                 # shown on /privacy and /terms
+DEMO_MODE = "false"            # "true" shows [SAMPLE] products for testing only. Must be "false" to publish.
+DAILY_SEARCH_CAP = "500"       # all users per day (protects your API bills)
+# Optional knobs (defaults in brackets):
+# SHOPIFY_CATALOG = "off"      # turn off the free Shopify catalog source [on]
+# SHOPIFY_AGENT_PROFILE = ""   # use another agent profile URL [PUBLIC_URL/ucp/agent-profile.json]
+# REQUIRE_CONFIRM = "false"    # skip the confirm email (not recommended) [on]
+# MAX_CHECKS_PER_RUN = "20"    # watches checked per hourly run [20, safe for the free plan]
+# CHECK_HOURS = "6"            # how often each watch is checked [6]
+# GSHOP_CHECK_HOURS = "24"     # Google Shopping watches (cost SerpApi credits) [24]
+# ANON_DAILY_PER_IP = "200"    # callers without a ChatGPT user id, per IP per day [200]
+
+# SECRETS — add these in the dashboard (Worker > Settings > Variables and Secrets > Add > Secret), NOT here:
+#   RESEND_API_KEY      resend.com (alert + confirm emails)            needed for price watches
+#   IMG_KEY             any long random text (signs photo links)      recommended
+#   BESTBUY_API_KEY     developer.bestbuy.com                          optional source
+#   EBAY_CLIENT_ID      developer.ebay.com (production keyset)         optional source
+#   EBAY_CLIENT_SECRET  developer.ebay.com                             optional source
+#   EBAY_VERIFY_TOKEN   32-80 letters/digits, same as in eBay's account-deletion settings (needed for eBay production)
+#   SERPAPI_KEY         serpapi.com (Google Shopping + photo search)   optional; review risk (see SETUP.md)
+#   SHOPIFY_AGENT_KEY   Shopify Dev Dashboard agent key                optional; only if Shopify asks for one
+#   OPENAI_CHALLENGE    the token OpenAI gives you for domain verification when you submit
